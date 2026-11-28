@@ -28,3 +28,13 @@ def test_robustness():
         def score(self,k,v): return .5
     r=assess(ML())
     assert len(r['cases'])==4 and not r['llm_enabled']
+
+def test_malformed_email_header_fallback():
+    from src.features import safe_header
+    class Malformed:
+        def get(self,*args): raise AttributeError('malformed address')
+        def raw_items(self): return [('From','invalid group:;')]
+    assert safe_header(Malformed(),'From')=='invalid group:;'
+def test_malformed_mime_charset():
+    from src.features import parse_email
+    assert 'Hello' in parse_email('Content-Type: text/plain; charset=not-a-real-charset\n\nHello')[0]

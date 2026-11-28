@@ -23,11 +23,12 @@ def url_evidence(url):
     return {'hostname':h,'unicode_hostname':unicode_host,'mixed_script':len(scripts)>1,'scripts':sorted(scripts),'features':f,'warning':'Lexical indicators are not proof of maliciousness.'}
 
 def email_evidence(raw):
-    from src.features import parse_email
+    from src.features import parse_email,safe_header
     parse_email(raw)
     m=Parser(policy=policy.default).parsestr(raw)
     def domain(field):
-        a=parseaddr(str(m.get(field,'')))[1]
+        try: a=parseaddr(safe_header(m,field))[1]
+        except Exception: a=''
         return a.rsplit('@',1)[-1].lower() if '@' in a else None
     auth='; '.join(str(x) for x in m.get_all('Authentication-Results',[]))
     checks={k:re.findall(r'\b'+k+r'\s*=\s*([a-z]+)',auth,re.I) for k in ('spf','dkim','dmarc')}

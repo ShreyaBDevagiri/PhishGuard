@@ -1,0 +1,23 @@
+image: python:3.11
+stages: [test, research]
+test:
+  stage: test
+  script:
+    - pip install -r requirements.txt
+    - python -m pytest -q
+    - python demo_data.py
+    - python train.py --email data/demo/email.csv --url data/demo/url.csv --demo
+    - python research.py
+  artifacts:
+    paths: [results/research.json]
+research:
+  stage: research
+  when: manual
+  script:
+    - pip install -r requirements-research.txt
+    - python prepare_data.py --per-class 2000
+    - python train.py --email data/real/email.csv --url data/real/url.csv --algorithms logistic forest xgboost
+    - python research.py
+    - python robustness.py
+  artifacts:
+    paths: [results/research.json, results/robustness.json, data/real/manifest.json, models/training_report.json]

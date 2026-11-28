@@ -24,6 +24,11 @@ class HTMLText(HTMLParser):
     def handle_starttag(self,tag,attrs):
         self.links.extend(v for k,v in attrs if k=='href' and v and v.startswith(('http://','https://')))
 
+def safe_header(msg,name):
+    try: return str(msg.get(name,''))
+    except Exception:
+        return next((str(v) for k,v in msg.raw_items() if k.lower()==name.lower()), '')
+
 def parse_email(raw):
     if not raw.strip() or len(raw)>200000: raise ValueError('Email must contain 1–200000 characters')
     msg=Parser(policy=policy.default).parsestr(raw)
@@ -31,15 +36,18 @@ def parse_email(raw):
     for part in msg.walk():
         if part.is_multipart() or part.get_content_disposition()=='attachment': continue
         if part.get_content_type() not in ('text/plain','text/html'): continue
-        content=part.get_content()
+        try: content=part.get_content(errors='replace')
+        except Exception:
+            content=part.get_payload()
+            if not isinstance(content,str): continue
         if not isinstance(content,str): continue
         if part.get_content_type()=='text/html':
             parser=HTMLText(); parser.feed(content); body.extend(parser.text); links.extend(parser.links)
         else: body.append(content)
-    text=str(msg.get('Subject',''))+'\n'+'\n'.join(body)
+    text=safe_header(msg,'Subject')+'\n'+'\n'.join(body)
     if not text.strip(): text=raw
     links.extend(x.rstrip('.,);]') for x in URL_RE.findall(text))
-    return text, list(dict.fromkeys(links)), str(msg.get('From','')), str(msg.get('Reply-To',''))
+    return text, list(dict.fromkeys(links)), safe_header(msg,'From'), safe_header(msg,'Reply-To')
 
 def email_features(raw):
     text,links,sender,reply=parse_email(raw)

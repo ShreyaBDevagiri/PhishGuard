@@ -16,6 +16,7 @@ def train(kind,path,out,algorithms):
         a,b=next(GroupShuffleSplit(n_splits=1,test_size=.5,random_state=42).split(rest,groups=rest.group)); va=rest.iloc[a]; te=rest.iloc[b]
     else:
         tr,rest=train_test_split(df,test_size=.3,stratify=df.label,random_state=42); va,te=train_test_split(rest,test_size=.5,stratify=rest.label,random_state=42)
+    if any(set(part.label)!={0,1} for part in (tr,va,te)): raise ValueError('Each split must contain both classes')
     x,y=features(kind,tr.text),tr.label; xv=features(kind,va.text); xt=features(kind,te.text)
     candidates=[]
     for alg in algorithms:

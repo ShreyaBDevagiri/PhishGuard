@@ -8,7 +8,7 @@ on:
         default: true
   push:
     branches: [main]
-    paths: ['prepare_data.py','research.py','.github/workflows/research.yml']
+    paths: ['prepare_data.py','research.py','train.py','src/**','.github/workflows/research.yml']
 permissions:
   contents: read
 jobs:
@@ -33,13 +33,14 @@ jobs:
             models/training_report.json
             results/research.json
             results/robustness.json
-      - if: github.event_name == 'workflow_dispatch' && inputs.llm
+      - if: github.event_name == 'push' || inputs.llm
         run: |
           pip install torch --index-url https://download.pytorch.org/whl/cpu
           pip install -r requirements-llm.txt
+          python -c "from src.ml import MLDetector; from src.explain import explain_url; print(explain_url(MLDetector(), 'https://example.org/'))"
           python research.py --llm-model Qwen/Qwen2.5-0.5B-Instruct --llm-limit 24 --out results/hybrid.json
           python robustness.py --llm-model Qwen/Qwen2.5-0.5B-Instruct --out results/llm-robustness.json
-      - if: github.event_name == 'workflow_dispatch' && inputs.llm
+      - if: github.event_name == 'push' || inputs.llm
         uses: actions/upload-artifact@v4
         with:
           name: limited-hybrid-pilot-results

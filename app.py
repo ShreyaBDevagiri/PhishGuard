@@ -7,13 +7,13 @@ from src.ml import MLDetector
 from src.llm import LLMDetector
 from src.hybrid import scan
 from src.forensics import email_evidence,url_evidence,rdap_evidence,intel_match
-st.set_page_config(page_title='PhishGuard | AI & Security',page_icon='🛡️',layout='wide')
-st.title('🛡️ PhishGuard 2.0')
-st.caption('AI & Security • Hybrid threat analysis and research laboratory')
+st.set_page_config(page_title='PhishGuard',page_icon='🛡️',layout='wide')
+st.title('🛡️ PhishGuard')
+st.caption('AI & Security | Email and URL Threat Detection')
 @st.cache_resource
 def load_ml(): return MLDetector()
 @st.cache_resource
-def load_llm(): return LLMDetector()
+def load_llm(): return LLMDetector(os.getenv('PHISHGUARD_LLM_MODEL','Qwen/Qwen2.5-0.5B-Instruct'))
 def read(path):
     p=Path(path); return json.loads(p.read_text()) if p.exists() else None
 @st.cache_resource
@@ -31,10 +31,10 @@ with st.spinner('Preparing demonstration models and metrics...'):
         st.error('Model initialization failed. Review deployment logs.')
         st.stop()
 training=read('models/training_report.json')
-st.sidebar.markdown('### Research prototype')
+st.sidebar.markdown('### Analysis Types')
 if not training: st.sidebar.warning('Train models before scanning.')
 elif training.get('demo'): st.warning('Synthetic demo models — not validated on real-world threats.')
-page=st.sidebar.radio('Navigation',['Overview','Email scanner','URL scanner','Hybrid AI & performance','Adversarial lab','Threat intelligence'])
+page=st.sidebar.radio('Select a type',['Overview','Email scanner','URL scanner','Hybrid AI & performance','Adversarial lab','Threat intelligence'])
 if page=='Overview':
     st.markdown('### Research objectives')
     a,b,c=st.columns(3)
