@@ -13,7 +13,7 @@ python research.py
 python robustness.py
 streamlit run app.py
 ```
-Synthetic smoke-test data are not suitable for estimating real phishing detection accuracy. No raw data or trained models are committed.
+For explicit local synthetic mode, set PHISHGUARD_ALLOW_DEMO=1 before starting Streamlit (PowerShell: $env:PHISHGUARD_ALLOW_DEMO='1'). The hosted app instead loads the real-data deployment-models bundle; see docs/deployment.md. Synthetic smoke-test data are not suitable for estimating real phishing detection accuracy. No raw data or trained models are committed.
 
 ## Research benchmark
 ```bash

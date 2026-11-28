@@ -1,0 +1,46 @@
+name: Publish real-data deployment models
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['publish_model.py','src/portable.py','src/features.py','prepare_data.py','.github/workflows/deployment-model.yml']
+permissions:
+  contents: write
+concurrency:
+  group: phishguard-deployment-model
+  cancel-in-progress: false
+jobs:
+  train-and-publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -r requirements.txt datasets ucimlrepo tldextract
+      - run: python prepare_data.py --per-class 2000
+      - run: python publish_model.py
+      - run: python -m pytest -q tests/test_portable.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: portable-model-and-heldout-metrics
+          path: deployment/model.json
+      - name: Publish numeric model bundle to dedicated branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          target="$(mktemp -d)/publish"
+          if git ls-remote --exit-code --heads origin deployment-models >/dev/null; then
+            git fetch origin refs/heads/deployment-models
+            git worktree add --detach "$target" FETCH_HEAD
+          else
+            git worktree add --detach "$target" HEAD
+            git -C "$target" switch --orphan deployment-models
+          fi
+          cp deployment/model.json "$target/model.json"
+          git -C "$target" add model.json
+          git -C "$target" diff --cached --quiet || git -C "$target" commit -m "Publish real-data numeric model and aggregate evaluation"
+          git -C "$target" push origin HEAD:refs/heads/deployment-models
