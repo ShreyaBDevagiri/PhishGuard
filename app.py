@@ -8,6 +8,7 @@ from src.portable import PortableDetector
 from src.llm import LLMDetector
 from src.hybrid import scan
 from src.forensics import email_evidence,url_evidence,rdap_evidence,intel_match
+from src import ui
 st.set_page_config(page_title='PhishGuard',page_icon='🛡️',layout='wide',initial_sidebar_state='collapsed')
 st.title('🛡️ PhishGuard')
 st.caption('AI & Security | Email and URL Threat Detection')
@@ -45,13 +46,27 @@ else:
     st.caption('● Public benchmark-trained ML models')
 llm_available=importlib.util.find_spec('torch') is not None and importlib.util.find_spec('transformers') is not None
 def overview():
-    st.markdown('### Research objectives')
-    a,b,c=st.columns(3)
-    a.metric('AI','ML + LLM'); b.metric('Security','Passive forensics'); c.metric('Decision','Hybrid fusion')
-    st.markdown('**Pipeline:** email / URL → lexical + semantic features → ML / LLM → risk fusion → evidence and verdict.')
-    st.info('No submitted URLs are visited. Scores are not calibrated guarantees; treat suspicious messages as requiring independent review.')
-    st.markdown('**Research questions:** Compare ML-only, LLM-only and hybrid F1, ROC-AUC and false-positive rate on identical held-out inputs; assess sensitivity to untrusted instructions.')
-    if active_ml is not None and training: st.json(training)
+    st.header('About PhishGuard')
+    st.write('PhishGuard combines machine learning, email and URL forensics, and optional language-model analysis to help identify phishing threats.')
+    if portable_report:
+        c1,c2,c3=st.columns(3)
+        c1.metric('Email test accuracy',f"{portable_report['email']['ml']['accuracy']:.2%}")
+        c2.metric('URL test accuracy',f"{portable_report['url']['ml']['accuracy']:.2%}")
+        c3.metric('Held-out test records',portable_report['email']['ml']['n']+portable_report['url']['ml']['n'])
+        st.caption('Measured on held-out public benchmark records. Performance may differ on new threats.')
+    st.subheader('How it works')
+    for heading,desc in [('1. Inspect the input','Extract email text, sender information, links and URL characteristics.'),('2. Assess the risk','Trained ML models estimate phishing risk. An LLM can add semantic analysis when available.'),('3. Explain the result','Show a risk estimate, verdict and technical evidence. Submitted links are never opened.')]:
+        with st.container(border=True): st.markdown('**'+heading+'**'); st.write(desc)
+    st.subheader('Research and evaluation')
+    st.write('The course project compares ML, LLM and hybrid detection and examines sensitivity to untrusted instructions.')
+    with st.expander('Training data and model details'):
+        if training:
+            st.write(training.get('model_family','Local trained classifier'))
+            for kind,source in training.get('data_sources',{}).items():
+                st.markdown('**'+kind.title()+' dataset**'); ui.fields(source)
+            if training.get('source_commit'): st.caption('Model source commit: '+training['source_commit'][:12])
+        st.write('Live language-model inference: '+('Dependencies installed; runtime must be verified' if llm_available else 'Not available on this host'))
+    st.markdown('[Source code and research documentation](https://github.com/ShreyaBDevagiri/PhishGuard)')
 def performance():
     report=portable_report or read('results/hybrid.json') or read('results/research.json')
     if not report: st.info('Validated model performance will appear after the deployment-model workflow publishes its results.')
@@ -78,20 +93,21 @@ def adversarial():
     enable=st.checkbox('Run actual local LLM (slow)',disabled=not llm_available)
     if st.button('Run controlled tests',disabled=active_ml is None):
         try:
-            result=assess(load_ml(),load_llm() if enable else None); st.dataframe(pd.DataFrame(result['cases'])); st.json(result)
+            result=assess(load_ml(),load_llm() if enable else None); ui.robustness_table(result)
         except Exception as e: st.error(f'Lab failed: {type(e).__name__}')
     r=read('results/llm-robustness.json') or read('results/robustness.json')
-    if r: st.json(r)
+    if r: ui.robustness_table(r)
 def intelligence():
     st.markdown('### Offline reputation and registration evidence')
     url=st.text_input('URL to inspect'); entries=st.text_area('Trusted domain indicator list (one domain per line)')
     rdap=st.file_uploader('Optional trusted RDAP JSON response',type=['json'])
     if st.button('Inspect evidence'):
         try:
-            st.json(url_evidence(url)); st.json(intel_match(url,entries.splitlines()))
+            st.subheader('URL evidence'); ui.evidence(url_evidence(url))
+            st.subheader('Reputation match'); ui.evidence(intel_match(url,entries.splitlines()))
             if rdap:
                 if rdap.size>1000000: raise ValueError('RDAP record too large')
-                st.json(rdap_evidence(json.load(rdap)))
+                st.subheader('Registration evidence'); ui.evidence(rdap_evidence(json.load(rdap)))
         except Exception as e: st.error(f'Invalid evidence: {type(e).__name__}')
 def scanner(kind):
     st.subheader('Email Scanner' if kind=='email' else 'URL Scanner')
@@ -112,17 +128,18 @@ def scanner(kind):
                 try: llm=load_llm()
                 except Exception: st.warning('LLM unavailable; ML fallback.')
             r=scan(kind,value,ml,llm)
-            a,b,c=st.columns(3); a.metric('Verdict',r['classification']); b.metric('Hybrid / ML risk',f"{r['risk_score']:.1%}"); c.metric('Mode',r['mode'])
-            st.progress(r['risk_score']); st.write(r['explanation'])
-            st.bar_chart(pd.DataFrame({'score':{k:r[k] for k in ['ml_score','llm_score'] if r[k] is not None}}))
-            for w in r['warnings']: st.warning(w)
-            st.subheader('Forensic evidence'); r['forensics']=email_evidence(value) if kind=='email' else url_evidence(value); st.json(r['forensics'])
+            ui.verdict(r)
+            st.subheader('Forensic evidence')
+            r['forensics']=email_evidence(value) if kind=='email' else url_evidence(value)
+            ui.evidence(r['forensics'])
             if kind=='url':
                 try:
                     from src.explain import explain_url
                     explanation=ml.explain_url(value) if hasattr(ml,'explain_url') else explain_url(ml,value); st.subheader('SHAP feature attribution'); st.bar_chart(pd.DataFrame(explanation['attributions']).set_index('feature')); r['shap']=explanation
                 except Exception: st.info('SHAP unavailable; install research dependencies or inspect lexical evidence.')
-            st.json(r); st.download_button('Export local report',json.dumps(r,indent=2),'phishguard-report.json','application/json')
+            with st.expander('Download technical report'):
+                st.caption('For researchers: includes structured evidence and scores. May contain sensitive submitted URLs.')
+                st.download_button('Download report (JSON)',json.dumps(r,indent=2),'phishguard-report.json','application/json')
         except Exception as e: st.error(f'Analysis failed: {type(e).__name__}. Check model and input.')
 
 
@@ -132,12 +149,12 @@ def url_scanner(): scanner('url')
 # Native Streamlit header navigation: real links, keyboard-accessible, with
 # responsive overflow handled by Streamlit rather than custom HTML buttons.
 navigation = st.navigation([
-    st.Page(overview,title='Overview',default=True),
-    st.Page(email_scanner,title='Email Scanner',url_path='email'),
+    st.Page(email_scanner,title='Email Scanner',default=True),
     st.Page(url_scanner,title='URL Scanner',url_path='url'),
     st.Page(performance,title='Model Performance',url_path='performance'),
     st.Page(adversarial,title='Adversarial Lab',url_path='lab'),
     st.Page(intelligence,title='Threat Intelligence',url_path='intelligence'),
+    st.Page(overview,title='Overview',url_path='overview'),
 ],position='top')
 navigation.run()
 st.divider()
