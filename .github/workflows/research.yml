@@ -10,7 +10,7 @@ on:
     branches: [main]
     paths: ['prepare_data.py','research.py','train.py','src/**','.github/workflows/research.yml']
 permissions:
-  contents: read
+  contents: write
 jobs:
   benchmark:
     runs-on: ubuntu-latest
@@ -47,3 +47,24 @@ jobs:
           path: |
             results/hybrid.json
             results/llm-robustness.json
+      - name: Publish aggregate research results
+        if: github.event_name == 'push' || inputs.llm
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          python -c "import json,os; p='results/hybrid.json'; j=json.load(open(p)); j['source_run']=int(os.environ['GITHUB_RUN_ID']); open(p,'w').write(json.dumps(j,indent=2))"
+          target="$(mktemp -d)/publish"
+          if git ls-remote --exit-code --heads origin research-results >/dev/null; then
+            git fetch origin refs/heads/research-results
+            git worktree add --detach "$target" FETCH_HEAD
+          else
+            git worktree add --detach "$target" HEAD
+            git -C "$target" switch --orphan research-results
+          fi
+          cp results/hybrid.json "$target/hybrid.json"
+          cp results/llm-robustness.json "$target/llm-robustness.json"
+          git -C "$target" add hybrid.json llm-robustness.json
+          git -C "$target" diff --cached --quiet || git -C "$target" commit -m "Publish aggregate LLM research results"
+          git -C "$target" push origin HEAD:refs/heads/research-results

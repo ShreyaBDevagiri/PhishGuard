@@ -34,6 +34,21 @@ def collect(df,kind,ml,llm):
         r=scan(kind,x,ml,llm); rows.append([r['ml_score'],r['llm_score']])
     return np.asarray(rows,dtype=float), (time.monotonic()-start)/len(rows)
 
+def fallback_comparison(yv,yt,v,t):
+    # Evaluate the deployed decision policy on every held-out email.
+    # Missing LLM scores use ML only, never fabricated language-model outputs.
+    vs=np.where(np.isfinite(v[:,1]),.6*v[:,0]+.4*v[:,1],v[:,0])
+    ts=np.where(np.isfinite(t[:,1]),.6*t[:,0]+.4*t[:,1],t[:,0])
+    _,threshold=tune(yv,vs)
+    result={'hybrid_fallback':metrics(yt,ts,threshold)}
+    result['hybrid_fallback']['ml_weight_when_llm_available']=.6
+    vm=np.isfinite(v[:,1]); tm=np.isfinite(t[:,1])
+    if set(yv[vm])=={0,1} and set(yt[tm])=={0,1}:
+        _,mt=tune(yv[vm],v[vm,0]); _,lt=tune(yv[vm],v[vm,1])
+        w,ht=tune(yv[vm],v[vm,0],v[vm,1])
+        result['paired_valid']={'ML only':metrics(yt[tm],t[tm,0],mt),'LLM only':metrics(yt[tm],t[tm,1],lt),'Hybrid':metrics(yt[tm],w*t[tm,0]+(1-w)*t[tm,1],ht)}
+    return result
+
 def experiment(root,model=None,limit=0):
     root=Path(root); ml=MLDetector(root)
     from src.llm import LLMDetector
@@ -49,10 +64,11 @@ def experiment(root,model=None,limit=0):
         _,threshold=tune(yv,v[:,0])
         result={'ml':metrics(yt,t[:,0],threshold),'validation_n':len(val),'test_n':len(test),'seconds_per_scan':tt,'llm_test_coverage':float(np.isfinite(t[:,1]).mean()),'llm_validation_coverage':float(np.isfinite(v[:,1]).mean())}
         if kind=='email' and llm:
+            result.update(fallback_comparison(yv,yt,v,t))
             if np.isfinite(v[:,1]).all() and np.isfinite(t[:,1]).all():
                 _,lt=tune(yv,v[:,1]); w,ht=tune(yv,v[:,0],v[:,1])
                 result['llm']=metrics(yt,t[:,1],lt); result['hybrid']=metrics(yt,w*t[:,0]+(1-w)*t[:,1],ht); result['hybrid']['ml_weight']=w
-            else: result['comparison_status']='Incomplete LLM coverage: LLM and hybrid comparison withheld; ML result remains available.'
+            else: result['comparison_status']='Incomplete LLM coverage: full-coverage LLM-only comparison withheld. Hybrid with ML fallback is evaluated on all test emails; valid-response comparisons use a labeled subset.'
         report[kind]=result
     return report
 if __name__=='__main__':

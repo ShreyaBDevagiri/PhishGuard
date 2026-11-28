@@ -112,9 +112,41 @@ def performance():
     with st.expander('Benchmark methodology and limitations'):
         st.write('Evaluation uses held-out records, separate from training. The deployed model is evaluated independently from the research model comparison. Results depend on corpus quality and sampling.')
         st.caption('Live LLM inference availability is separate from offline research evaluation.')
-        if 'llm_test_coverage' in r: st.write(f"LLM coverage in this report: {r['llm_test_coverage']:.0%}")
+        if report.get('llm_model') and (kind or 'Email')=='Email' and 'llm_test_coverage' in r:
+            st.write(f"LLM response coverage: {r['llm_test_coverage']:.1%}")
+        else: st.caption('Language model: not used in this ML-only evaluation.')
         if report.get('model_family'): st.write(report['model_family'])
         st.download_button('Download evaluation report',json.dumps(report,indent=2),'phishguard-evaluation.json','application/json')
+    with st.expander('Language model and hybrid research'):
+        pilot=read('docs/benchmarks/llm-pilot.json')
+        try:
+            from urllib.request import urlopen
+            with urlopen('https://raw.githubusercontent.com/ShreyaBDevagiri/PhishGuard/research-results/hybrid.json',timeout=5) as response:
+                raw=response.read(1000001)
+            if len(raw)<=1000000:
+                candidate=json.loads(raw)
+                if candidate.get('demo') is False and candidate.get('llm_model') and 'email' in candidate: pilot=candidate
+        except Exception: pass
+        if pilot:
+            e=pilot['email']; n=e['test_n']; coverage=e['llm_test_coverage']
+            st.caption('Offline email pilot · '+pilot['llm_model']+' · Separate from deployed ML benchmark.')
+            c1,c2,c3=st.columns(3)
+            c1.metric('Valid LLM responses',f"{coverage:.1%}")
+            c2.metric('Test emails',n)
+            c3.metric('Valid results',f"{round(coverage*n)} / {n}")
+            st.caption(f"Validation response coverage: {e['llm_validation_coverage']:.1%}. Coverage measures valid outputs, not accuracy.")
+            rows=[]
+            for key,title in [('ml','ML only'),('llm','LLM only'),('hybrid','Hybrid'),('hybrid_fallback','Hybrid with ML fallback')]:
+                if key in e:
+                    m=e[key]; rows.append({'Approach':title,'Test emails':m['n'],'Accuracy':f"{m['accuracy']:.1%}",'F1 score':f"{m['f1']:.1%}"})
+            if rows: st.dataframe(pd.DataFrame(rows),hide_index=True,use_container_width=True)
+            if e.get('comparison_status'): st.caption(e['comparison_status'])
+            if 'paired_valid' in e:
+                st.markdown('**Matched valid-response subset (selection bias possible)**')
+                st.dataframe(pd.DataFrame([{'Approach':k,'Test emails':m['n'],'Accuracy':f"{m['accuracy']:.1%}",'F1 score':f"{m['f1']:.1%}"} for k,m in e['paired_valid'].items()]),hide_index=True,use_container_width=True)
+            st.caption('Live LLM inference on the hosted application is separate from this completed offline experiment.')
+            if pilot.get('source_run'): st.markdown(f"[Benchmark workflow](https://github.com/ShreyaBDevagiri/PhishGuard/actions/runs/{int(pilot['source_run'])})")
+        else: st.info('No language-model benchmark has been published yet.')
 def adversarial():
     st.markdown('<div class="pg-kicker">AI security</div>',unsafe_allow_html=True)
     st.header('Adversarial Lab')

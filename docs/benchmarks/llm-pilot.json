@@ -1,0 +1,50 @@
+{
+  "demo": false,
+  "llm_model": "Qwen/Qwen2.5-0.5B-Instruct",
+  "source_run": 46094360981,
+  "source_artifact": 15243501574,
+  "email": {
+    "validation_n": 24,
+    "test_n": 24,
+    "llm_test_coverage": 0.875,
+    "llm_validation_coverage": 0.9583333333333334,
+    "ml": {
+      "n": 24,
+      "threshold": 0.5,
+      "accuracy": 0.875,
+      "precision": 0.8,
+      "recall": 1,
+      "f1": 0.8888888888888888,
+      "false_positive_rate": 0.25,
+      "roc_auc": 0.8472222222222222,
+      "average_precision": 0.7219618344618346,
+      "brier": 0.14513330261200927,
+      "confusion_matrix": [
+        [
+          9,
+          3
+        ],
+        [
+          0,
+          12
+        ]
+      ],
+      "roc": {
+        "fpr": [
+          0,
+          0.16666666666666666,
+          0.16666666666666666,
+          1
+        ],
+        "tpr": [
+          0,
+          0.16666666666666666,
+          1,
+          1
+        ]
+      },
+      "suspicious_rate": 0.25
+    },
+    "comparison_status": "Incomplete LLM coverage: LLM and hybrid comparison withheld; ML result remains available."
+  }
+}
