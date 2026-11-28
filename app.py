@@ -63,27 +63,58 @@ def overview():
 def performance():
     st.markdown('<div class="pg-kicker">Research &amp; evaluation</div>',unsafe_allow_html=True)
     st.header('Model Performance')
-    st.caption('Measured accuracy, detection quality and model comparisons on held-out benchmark records.')
+    st.caption('See how accurately PhishGuard identifies phishing on held-out test data.')
     report=portable_report or read('results/hybrid.json') or read('results/research.json')
-    if not report: st.info('Validated model performance will appear after the deployment-model workflow publishes its results.')
+    if not report:
+        st.info('Model evaluation results are not available yet.')
+        return
+    if report.get('demo'):
+        st.warning('Synthetic evaluation only')
     else:
-        st.warning('Synthetic evaluation only') if report.get('demo') else st.caption('Public benchmark evaluation · Results may differ on unseen threats.')
-        for kind in ['email','url']:
-            st.subheader(kind.title()+' detection')
-            if 'ml' in report[kind]:
-                m=report[kind]['ml']; cols=st.columns(4)
-                for col,key,title in zip(cols,['accuracy','precision','recall','f1'],['Accuracy','Precision','Recall','F1 score']): col.metric(title,f'{m[key]:.2%}')
-            r=report[kind]; rows=[]
-            for model in ['ml','llm','hybrid']:
-                if model in r:
-                    m=r[model]; rows.append({'model':model,**{k:m[k] for k in ['n','accuracy','precision','recall','f1','roc_auc','false_positive_rate','brier']}})
-                    with st.expander(model.upper()+' confusion matrix / ROC'):
-                        st.dataframe(pd.DataFrame(m['confusion_matrix'],index=['Actual legitimate','Actual phishing'],columns=['Pred legitimate','Pred phishing']))
-                        st.line_chart(pd.DataFrame({'FPR':m['roc']['fpr'],'TPR':m['roc']['tpr']}).set_index('FPR'))
-            if rows:
-                df=pd.DataFrame(rows).set_index('model'); st.dataframe(df); st.bar_chart(df[['precision','recall','f1','roc_auc']])
-            st.caption(f"Test LLM coverage: {r['llm_test_coverage']:.0%}")
-            if 'comparison_status' in r: st.warning(r['comparison_status'])
+        st.caption('Public benchmark results · Performance on new threats may differ.')
+    left,right=st.columns(2,gap='large')
+    for col,kind,title in [(left,'email','Email detection'),(right,'url','URL detection')]:
+        r=report.get(kind,{})
+        m=r.get('ml')
+        if not m: continue
+        with col:
+            with st.container(border=True):
+                st.subheader(title)
+                st.metric('Test accuracy',f"{m['accuracy']:.2%}")
+                x,y=st.columns(2)
+                x.metric('F1 score',f"{m['f1']:.2%}")
+                y.metric('Test samples',m['n'])
+                st.caption('Accuracy measures correct classifications; F1 balances precision and recall.')
+    st.subheader('Explore evaluation details')
+    st.caption('Choose a detector to inspect its full evaluation. Technical charts are optional.')
+    kind=st.segmented_control('Detector',['Email','URL'],default='Email',key='performance_detector',label_visibility='collapsed')
+    r=report.get((kind or 'Email').lower(),{})
+    with st.expander('Detailed metrics and model comparison'):
+        rows=[]
+        for model in ('ml','llm','hybrid'):
+            if model not in r: continue
+            m=r[model]
+            rows.append({'Model':{'ml':'ML','llm':'LLM','hybrid':'Hybrid'}[model],'Test samples':m['n'],'Accuracy':f"{m['accuracy']:.2%}",'Precision':f"{m['precision']:.2%}",'Recall':f"{m['recall']:.2%}",'F1 score':f"{m['f1']:.2%}",'ROC-AUC':f"{m['roc_auc']:.3f}",'False positive rate':f"{m['false_positive_rate']:.2%}",'Brier score':f"{m['brier']:.3f}"})
+        if rows: st.dataframe(pd.DataFrame(rows),hide_index=True,use_container_width=True)
+        st.caption('Precision: how often phishing alerts are correct. Recall: how many phishing cases are detected. ROC-AUC: ability to separate classes. Brier score: squared probability error (lower is better).')
+        if 'llm' not in r: st.caption('This report contains ML results only; it does not establish hybrid performance.')
+        if 'comparison_status' in r: st.write(r['comparison_status'])
+    with st.expander('Confusion matrix and ROC curve'):
+        available=[k for k in ('ml','llm','hybrid') if k in r]
+        if available:
+            model=st.selectbox('Model',available,format_func=lambda k:{'ml':'Machine learning','llm':'Language model','hybrid':'Hybrid'}[k],key='performance_model')
+            m=r[model]
+            st.markdown('**Confusion matrix**')
+            st.dataframe(pd.DataFrame(m['confusion_matrix'],index=['Actual legitimate','Actual phishing'],columns=['Predicted legitimate','Predicted phishing']),use_container_width=True)
+            st.markdown('**ROC curve**')
+            st.line_chart(pd.DataFrame({'False positive rate':m['roc']['fpr'],'True positive rate':m['roc']['tpr']}).set_index('False positive rate'))
+            st.caption('The confusion matrix shows correct and incorrect predictions at the selected evaluation threshold.')
+    with st.expander('Benchmark methodology and limitations'):
+        st.write('Evaluation uses held-out records, separate from training. The deployed model is evaluated independently from the research model comparison. Results depend on corpus quality and sampling.')
+        st.caption('Live LLM inference availability is separate from offline research evaluation.')
+        if 'llm_test_coverage' in r: st.write(f"LLM coverage in this report: {r['llm_test_coverage']:.0%}")
+        if report.get('model_family'): st.write(report['model_family'])
+        st.download_button('Download evaluation report',json.dumps(report,indent=2),'phishguard-evaluation.json','application/json')
 def adversarial():
     st.markdown('<div class="pg-kicker">AI security</div>',unsafe_allow_html=True)
     st.header('Adversarial Lab')
