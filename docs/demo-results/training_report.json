@@ -1,0 +1,83 @@
+{
+  "email": {
+    "selected": "logistic",
+    "validation_f1": {
+      "logistic": 1,
+      "forest": 1
+    },
+    "test": {
+      "0": {
+        "precision": 1,
+        "recall": 1,
+        "f1-score": 1,
+        "support": 15
+      },
+      "1": {
+        "precision": 1,
+        "recall": 1,
+        "f1-score": 1,
+        "support": 15
+      },
+      "accuracy": 1,
+      "macro avg": {
+        "precision": 1,
+        "recall": 1,
+        "f1-score": 1,
+        "support": 30
+      },
+      "weighted avg": {
+        "precision": 1,
+        "recall": 1,
+        "f1-score": 1,
+        "support": 30
+      }
+    },
+    "sizes": [
+      140,
+      30,
+      30
+    ],
+    "grouped_split": false
+  },
+  "url": {
+    "selected": "logistic",
+    "validation_f1": {
+      "logistic": 1,
+      "forest": 1
+    },
+    "test": {
+      "0": {
+        "precision": 1,
+        "recall": 1,
+        "f1-score": 1,
+        "support": 15
+      },
+      "1": {
+        "precision": 1,
+        "recall": 1,
+        "f1-score": 1,
+        "support": 15
+      },
+      "accuracy": 1,
+      "macro avg": {
+        "precision": 1,
+        "recall": 1,
+        "f1-score": 1,
+        "support": 30
+      },
+      "weighted avg": {
+        "precision": 1,
+        "recall": 1,
+        "f1-score": 1,
+        "support": 30
+      }
+    },
+    "sizes": [
+      140,
+      30,
+      30
+    ],
+    "grouped_split": false
+  },
+  "demo": true
+}

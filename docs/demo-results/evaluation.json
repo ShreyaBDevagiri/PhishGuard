@@ -1,0 +1,94 @@
+{
+  "demo": true,
+  "binary_policy": "Validation-selected threshold; suspicious rate reported separately at fixed 0.3/0.7 boundaries",
+  "email": {
+    "mean_scan_seconds": 0.0014044140999961503,
+    "llm_coverage": 0,
+    "ml_score": {
+      "threshold": 0.05,
+      "suspicious_rate": 0,
+      "metrics": {
+        "0": {
+          "precision": 1,
+          "recall": 1,
+          "f1-score": 1,
+          "support": 15
+        },
+        "1": {
+          "precision": 1,
+          "recall": 1,
+          "f1-score": 1,
+          "support": 15
+        },
+        "accuracy": 1,
+        "macro avg": {
+          "precision": 1,
+          "recall": 1,
+          "f1-score": 1,
+          "support": 30
+        },
+        "weighted avg": {
+          "precision": 1,
+          "recall": 1,
+          "f1-score": 1,
+          "support": 30
+        }
+      },
+      "confusion_matrix": [
+        [
+          15,
+          0
+        ],
+        [
+          0,
+          15
+        ]
+      ]
+    }
+  },
+  "url": {
+    "mean_scan_seconds": 0.00022947653333176276,
+    "llm_coverage": 0,
+    "ml_score": {
+      "threshold": 0.05,
+      "suspicious_rate": 0,
+      "metrics": {
+        "0": {
+          "precision": 1,
+          "recall": 1,
+          "f1-score": 1,
+          "support": 15
+        },
+        "1": {
+          "precision": 1,
+          "recall": 1,
+          "f1-score": 1,
+          "support": 15
+        },
+        "accuracy": 1,
+        "macro avg": {
+          "precision": 1,
+          "recall": 1,
+          "f1-score": 1,
+          "support": 30
+        },
+        "weighted avg": {
+          "precision": 1,
+          "recall": 1,
+          "f1-score": 1,
+          "support": 30
+        }
+      },
+      "confusion_matrix": [
+        [
+          15,
+          0
+        ],
+        [
+          0,
+          15
+        ]
+      ]
+    }
+  }
+}
