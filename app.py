@@ -5,7 +5,6 @@ import pandas as pd
 import streamlit as st
 from src.ml import MLDetector
 from src.portable import PortableDetector
-from src.llm import LLMDetector,CompactLLMDetector
 from src.hybrid import scan
 from src.forensics import email_evidence,url_evidence,rdap_evidence,intel_match
 from src import ui
@@ -16,8 +15,13 @@ def local_ml(): return MLDetector()
 def published_bundle(): return PortableDetector.download().bundle
 @st.cache_resource
 def load_llm():
-    if importlib.util.find_spec('llama_cpp') is not None: return CompactLLMDetector()
-    return LLMDetector(os.getenv('PHISHGUARD_LLM_MODEL','Qwen/Qwen2.5-0.5B-Instruct'))
+    from src import llm as backend
+    if importlib.util.find_spec('llama_cpp') is not None:
+        compact=getattr(backend,'CompactLLMDetector',None)
+        if compact is not None: return compact()
+    if importlib.util.find_spec('torch') is not None and importlib.util.find_spec('transformers') is not None:
+        return backend.LLMDetector(os.getenv('PHISHGUARD_LLM_MODEL','Qwen/Qwen2.5-0.5B-Instruct'))
+    raise RuntimeError('Optional language-model runtime unavailable')
 def read(path):
     p=Path(path); return json.loads(p.read_text()) if p.exists() else None
 # The hosted app never silently trains or substitutes synthetic models.
