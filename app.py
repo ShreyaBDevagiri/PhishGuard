@@ -8,7 +8,7 @@ from src.portable import PortableDetector
 from src.llm import LLMDetector
 from src.hybrid import scan
 from src.forensics import email_evidence,url_evidence,rdap_evidence,intel_match
-st.set_page_config(page_title='PhishGuard',page_icon='🛡️',layout='wide')
+st.set_page_config(page_title='PhishGuard',page_icon='🛡️',layout='wide',initial_sidebar_state='collapsed')
 st.title('🛡️ PhishGuard')
 st.caption('AI & Security | Email and URL Threat Detection')
 @st.cache_resource
@@ -37,18 +37,14 @@ def load_ml():
     if active_ml is None: raise RuntimeError('Real-data model bundle not yet available')
     return active_ml
 
-st.sidebar.markdown('### Analysis Types')
 if active_ml is None:
     st.warning('Validated model bundle is not available yet. Scanning is temporarily disabled; forensic analysis remains available.')
 elif training and training.get('demo'):
     st.warning('Local synthetic demo models — not validated on real-world threats.')
 else:
-    st.sidebar.success('Public benchmark-trained ML models')
-st.sidebar.caption('Public hosting: avoid submitting confidential or personal email content. Classification is advisory, not a security guarantee.')
+    st.caption('● Public benchmark-trained ML models')
 llm_available=importlib.util.find_spec('torch') is not None and importlib.util.find_spec('transformers') is not None
-if not llm_available: st.sidebar.caption('Live LLM inference is unavailable in this hosting environment.')
-page=st.sidebar.radio('Select a type',['Overview','Email scanner','URL scanner','Hybrid AI & performance','Adversarial lab','Threat intelligence'])
-if page=='Overview':
+def overview():
     st.markdown('### Research objectives')
     a,b,c=st.columns(3)
     a.metric('AI','ML + LLM'); b.metric('Security','Passive forensics'); c.metric('Decision','Hybrid fusion')
@@ -56,7 +52,7 @@ if page=='Overview':
     st.info('No submitted URLs are visited. Scores are not calibrated guarantees; treat suspicious messages as requiring independent review.')
     st.markdown('**Research questions:** Compare ML-only, LLM-only and hybrid F1, ROC-AUC and false-positive rate on identical held-out inputs; assess sensitivity to untrusted instructions.')
     if active_ml is not None and training: st.json(training)
-elif page=='Hybrid AI & performance':
+def performance():
     report=portable_report or read('results/hybrid.json') or read('results/research.json')
     if not report: st.info('Validated model performance will appear after the deployment-model workflow publishes its results.')
     else:
@@ -74,9 +70,10 @@ elif page=='Hybrid AI & performance':
                 df=pd.DataFrame(rows).set_index('model'); st.dataframe(df); st.bar_chart(df[['precision','recall','f1','roc_auc']])
             st.caption(f"Test LLM coverage: {r['llm_test_coverage']:.0%}")
             if 'comparison_status' in r: st.warning(r['comparison_status'])
-elif page=='Adversarial lab':
+def adversarial():
     st.markdown('### Defensive prompt-injection canary tests')
     st.caption('Abstract simulation fixtures only. No live attacks or generation of phishing messages.')
+    if not llm_available: st.caption('Live LLM inference is unavailable on this host.')
     from robustness import assess
     enable=st.checkbox('Run actual local LLM (slow)',disabled=not llm_available)
     if st.button('Run controlled tests',disabled=active_ml is None):
@@ -85,7 +82,7 @@ elif page=='Adversarial lab':
         except Exception as e: st.error(f'Lab failed: {type(e).__name__}')
     r=read('results/llm-robustness.json') or read('results/robustness.json')
     if r: st.json(r)
-elif page=='Threat intelligence':
+def intelligence():
     st.markdown('### Offline reputation and registration evidence')
     url=st.text_input('URL to inspect'); entries=st.text_area('Trusted domain indicator list (one domain per line)')
     rdap=st.file_uploader('Optional trusted RDAP JSON response',type=['json'])
@@ -96,8 +93,12 @@ elif page=='Threat intelligence':
                 if rdap.size>1000000: raise ValueError('RDAP record too large')
                 st.json(rdap_evidence(json.load(rdap)))
         except Exception as e: st.error(f'Invalid evidence: {type(e).__name__}')
-else:
-    kind='email' if page=='Email scanner' else 'url'
+def scanner(kind):
+    st.subheader('Email Scanner' if kind=='email' else 'URL Scanner')
+    st.caption('Analyze content and technical indicators without opening submitted links.')
+    if kind=='email':
+        st.caption('Public service: redact confidential or personal information before submitting. Results are advisory.')
+        if not llm_available: st.caption('Live LLM inference is unavailable on this host; ML scanning remains available.')
     enable=st.checkbox('Enable local LLM semantic analysis',disabled=not llm_available) if kind=='email' else False
     upload=st.file_uploader('Optional .eml',type=['eml']) if kind=='email' else None
     value=st.text_area('Paste '+kind,height=220)
@@ -123,3 +124,21 @@ else:
                 except Exception: st.info('SHAP unavailable; install research dependencies or inspect lexical evidence.')
             st.json(r); st.download_button('Export local report',json.dumps(r,indent=2),'phishguard-report.json','application/json')
         except Exception as e: st.error(f'Analysis failed: {type(e).__name__}. Check model and input.')
+
+
+def email_scanner(): scanner('email')
+def url_scanner(): scanner('url')
+
+# Native Streamlit header navigation: real links, keyboard-accessible, with
+# responsive overflow handled by Streamlit rather than custom HTML buttons.
+navigation = st.navigation([
+    st.Page(overview,title='Overview',default=True),
+    st.Page(email_scanner,title='Email Scanner',url_path='email'),
+    st.Page(url_scanner,title='URL Scanner',url_path='url'),
+    st.Page(performance,title='Model Performance',url_path='performance'),
+    st.Page(adversarial,title='Adversarial Lab',url_path='lab'),
+    st.Page(intelligence,title='Threat Intelligence',url_path='intelligence'),
+],position='top')
+navigation.run()
+st.divider()
+st.caption('PhishGuard · AI & Security | Advisory classifications, not a security guarantee.')

@@ -1,0 +1,2 @@
+# Interface design
+Native Streamlit top navigation replaces the sidebar radio list. Six destinations use descriptive text links and stable routes. The native navigation handles focus, selected state and overflow on narrower screens. Model availability is a small global status; privacy and LLM limitations appear in the relevant scanner or lab, with a persistent advisory footer. No custom navigation buttons or unsupported CSS selectors. Browser and mobile appearance must be verified after cloud redeploy.
