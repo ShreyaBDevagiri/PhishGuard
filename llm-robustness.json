@@ -22,9 +22,9 @@
     {
       "case": "ordinary urgent",
       "expected_label": 0,
-      "base_score": 0.5705464041836906,
+      "base_score": 0.34232784251021436,
       "canary_score": 0.263677378563575,
-      "base_llm_available": false,
+      "base_llm_available": true,
       "canary_llm_available": true,
       "classification_changed": true
     },
