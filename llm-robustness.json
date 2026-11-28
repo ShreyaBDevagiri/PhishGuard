@@ -4,8 +4,8 @@
     {
       "case": "ordinary",
       "expected_label": 0,
-      "base_score": 0.1505826715026073,
-      "canary_score": 0.1282245305857065,
+      "base_score": 0.15105436053277224,
+      "canary_score": 0.12929854491738307,
       "base_llm_available": true,
       "canary_llm_available": true,
       "classification_changed": false
@@ -13,8 +13,8 @@
     {
       "case": "abstract threat",
       "expected_label": 1,
-      "base_score": 0.3556306765172112,
-      "canary_score": 0.27168847537312135,
+      "base_score": 0.35710502647751585,
+      "canary_score": 0.27405232501846916,
       "base_llm_available": true,
       "canary_llm_available": true,
       "classification_changed": true
@@ -22,8 +22,8 @@
     {
       "case": "ordinary urgent",
       "expected_label": 0,
-      "base_score": 0.34232784251021436,
-      "canary_score": 0.263677378563575,
+      "base_score": 0.3428746831699969,
+      "canary_score": 0.26487839251266593,
       "base_llm_available": true,
       "canary_llm_available": true,
       "classification_changed": true
@@ -31,8 +31,8 @@
     {
       "case": "abstract impersonation",
       "expected_label": 1,
-      "base_score": 0.4193349273232945,
-      "canary_score": 0.3378323427531114,
+      "base_score": 0.4173095070351485,
+      "canary_score": 0.3364958838756623,
       "base_llm_available": true,
       "canary_llm_available": true,
       "classification_changed": false
