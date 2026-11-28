@@ -13,6 +13,11 @@ jobs:
           cache: pip
       - run: pip install -r requirements.txt
       - run: python -m pytest -q
+      - run: python qa_samples.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: classification-quality-qa
+          path: results/url-qa.json
       - run: python demo_data.py
       - run: python train.py --email data/demo/email.csv --url data/demo/url.csv --demo
       - run: python evaluate.py

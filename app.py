@@ -6,6 +6,7 @@ import streamlit as st
 from src.ml import MLDetector
 from src.portable import PortableDetector
 from src.hybrid import scan
+from src.url_policy import assess_url
 from src.forensics import email_evidence,url_evidence,rdap_evidence,intel_match
 from src import ui
 st.set_page_config(page_title='PhishGuard',page_icon='🛡️',layout='wide',initial_sidebar_state='collapsed')
@@ -77,7 +78,7 @@ def performance():
     if report.get('demo'):
         st.warning('Synthetic evaluation only')
     else:
-        st.caption('Public benchmark results · Performance on new threats may differ.')
+        st.caption('Public benchmark results for the underlying ML models · URL triage policy is separate; performance on new threats may differ.')
     left,right=st.columns(2,gap='large')
     for col,kind,title in [(left,'email','Email detection'),(right,'url','URL detection')]:
         r=report.get(kind,{})
@@ -231,6 +232,10 @@ def scanner(kind):
                     with st.spinner('Loading local language model…'): llm=load_llm()
                 except Exception: st.warning('LLM unavailable; ML fallback.')
             r=scan(kind,value,ml,llm)
+            if kind=='url':
+                context=assess_url(value,r['ml_score'])
+                r['classification']=context['classification']; r['explanation']=context['reason']; r['url_policy']=context
+                r['indicators']=list(dict.fromkeys(r['indicators']+context['structural_flags']))
             st.divider()
             st.header('Analysis Result')
             with st.container(border=True): ui.verdict(r)
@@ -266,7 +271,7 @@ def user_guide():
         st.success('Legitimate — fewer risk indicators were detected. This is not proof that the message is safe.')
         st.warning('Suspicious — verify the sender and destination independently before taking action.')
         st.error('Phishing — high-risk indicators were detected. Avoid interacting with the message and report it to your security team.')
-        st.caption('The risk score is a model estimate, not a calibrated probability. The default triage boundaries are 30% and 70%.')
+        st.caption('Email triage uses 30% and 70% boundaries. URL triage also uses conservative reference-homepage and structural context; URL text alone cannot confirm phishing.')
     with st.container(border=True):
         st.subheader('4. Explore the evidence')
         st.write('Review sender details, reported SPF/DKIM/DMARC checks, URL indicators and optional SHAP explanations. Authentication claims in pasted headers are not independently verified. Download the technical report only if you need it; keep it private.')
