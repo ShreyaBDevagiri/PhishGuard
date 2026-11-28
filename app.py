@@ -5,7 +5,7 @@ import pandas as pd
 import streamlit as st
 from src.ml import MLDetector
 from src.portable import PortableDetector
-from src.llm import LLMDetector
+from src.llm import LLMDetector,CompactLLMDetector
 from src.hybrid import scan
 from src.forensics import email_evidence,url_evidence,rdap_evidence,intel_match
 from src import ui
@@ -15,7 +15,9 @@ def local_ml(): return MLDetector()
 @st.cache_data(ttl=120,show_spinner=False)
 def published_bundle(): return PortableDetector.download().bundle
 @st.cache_resource
-def load_llm(): return LLMDetector(os.getenv('PHISHGUARD_LLM_MODEL','Qwen/Qwen2.5-0.5B-Instruct'))
+def load_llm():
+    if importlib.util.find_spec('llama_cpp') is not None: return CompactLLMDetector()
+    return LLMDetector(os.getenv('PHISHGUARD_LLM_MODEL','Qwen/Qwen2.5-0.5B-Instruct'))
 def read(path):
     p=Path(path); return json.loads(p.read_text()) if p.exists() else None
 # The hosted app never silently trains or substitutes synthetic models.
@@ -36,7 +38,7 @@ def load_ml():
     if active_ml is None: raise RuntimeError('Real-data model bundle not yet available')
     return active_ml
 
-llm_available=importlib.util.find_spec('torch') is not None and importlib.util.find_spec('transformers') is not None
+llm_available=importlib.util.find_spec('llama_cpp') is not None or (importlib.util.find_spec('torch') is not None and importlib.util.find_spec('transformers') is not None)
 def overview():
     st.markdown('<div class="pg-kicker">About the project</div>',unsafe_allow_html=True)
     st.header('About PhishGuard')
@@ -116,6 +118,8 @@ def performance():
             st.write(f"LLM response coverage: {r['llm_test_coverage']:.1%}")
         else: st.caption('Language model: not used in this ML-only evaluation.')
         if report.get('model_family'): st.write(report['model_family'])
+        if r.get('calibration'):
+            c=r['calibration']; st.write(c['method']); st.caption(f"Held-out Brier score before calibration: {c['raw_test_brier']:.4f}; after: {c['calibrated_test_brier']:.4f}. Lower is better.")
         st.download_button('Download evaluation report',json.dumps(report,indent=2),'phishguard-evaluation.json','application/json')
     with st.expander('Language model and hybrid research'):
         pilot=read('docs/benchmarks/llm-pilot.json')
@@ -188,7 +192,7 @@ def scanner(kind):
                 with st.expander('Upload an email file instead'):
                     upload=st.file_uploader('Email file (.eml)',type=['eml'])
                 if llm_available:
-                    enable=st.checkbox('Include language-model analysis')
+                    enable=st.checkbox('Include language-model analysis',help='Runs a local quantized model. First use downloads model weights and may be slow; invalid responses fall back to ML.')
                 else:
                     enable=False
             else:
@@ -216,7 +220,8 @@ def scanner(kind):
                 value=upload.getvalue().decode('utf-8',errors='replace')
             ml=load_ml(); llm=None
             if enable:
-                try: llm=load_llm()
+                try:
+                    with st.spinner('Loading local language model…'): llm=load_llm()
                 except Exception: st.warning('LLM unavailable; ML fallback.')
             r=scan(kind,value,ml,llm)
             st.divider()

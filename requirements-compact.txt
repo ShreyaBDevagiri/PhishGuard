@@ -1,0 +1,3 @@
+-r requirements.txt
+huggingface-hub>=0.26,<2
+llama-cpp-python>=0.3.7,<0.4

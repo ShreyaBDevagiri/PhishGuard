@@ -9,6 +9,14 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.preprocessing import StandardScaler
 from src.portable import matrix,feature_names,PortableDetector,probability
 from research import metrics,tune
+from scipy.special import logit
+from sklearn.metrics import brier_score_loss
+
+def fit_calibration(y,s):
+    x=logit(np.clip(s,1e-7,1-1e-7)).reshape(-1,1)
+    clf=LogisticRegression(C=1.0,max_iter=1000).fit(x,y)
+    slope=float(clf.coef_[0,0]); intercept=float(clf.intercept_[0])
+    return {'slope':slope,'intercept':intercept} if slope>0 else {'slope':1.,'intercept':0.}
 
 def split(df):
     a,b=next(GroupShuffleSplit(n_splits=1,test_size=.30,random_state=42).split(df,groups=df.group))
@@ -30,11 +38,15 @@ def build(root):
         clf=LogisticRegression(max_iter=1500,class_weight='balanced',random_state=42).fit(Xs,tr.label)
         model={'features':list(feature_names(kind)),'weights':(clf.coef_[0]/scaler.scale_).tolist(),'intercept':float(clf.intercept_[0]),'train_n':len(tr)}
         vs=probability(kind,model,va.text); ts=probability(kind,model,te.text)
+        np.testing.assert_allclose(ts,clf.predict_proba(scaler.transform(matrix(kind,te.text)))[:,1],rtol=1e-6,atol=1e-8)
+        raw_brier=float(brier_score_loss(te.label,ts))
+        model['calibration']=fit_calibration(va.label,vs)
+        vs=probability(kind,model,va.text); ts=probability(kind,model,te.text)
         _,threshold=tune(va.label.to_numpy(),vs)
         model['binary_threshold']=threshold
         result['models'][kind]=model
         result['report'][kind]={'ml':metrics(te.label,ts,threshold),'validation_n':len(va),'test_n':len(te),'llm_test_coverage':0.0}
-        np.testing.assert_allclose(ts,clf.predict_proba(scaler.transform(matrix(kind,te.text)))[:,1],rtol=1e-6,atol=1e-8)
+        result['report'][kind]['calibration']={'method':'Validation-only Platt scaling','raw_test_brier':raw_brier,'calibrated_test_brier':float(brier_score_loss(te.label,ts))}
     detector=PortableDetector(result)
     assert 0<=detector.score('url','https://example.org/')<=1
     assert 0<=detector.score('email','Subject: Project meeting\n\nCourse schedule')<=1

@@ -4,7 +4,7 @@ import math
 from urllib.request import urlopen
 import numpy as np
 from scipy.sparse import csr_matrix,hstack
-from scipy.special import expit
+from scipy.special import expit,logit
 from sklearn.feature_extraction.text import HashingVectorizer
 from src.features import email_features,url_features
 
@@ -28,8 +28,13 @@ def matrix(kind,texts):
     hashed=vectorizer.transform([r['text'] for r in rows])
     return hstack([nums,hashed],format='csr')
 
+def calibrate(scores,model):
+    c=model.get('calibration')
+    if not c: return scores
+    return expit(c['slope']*logit(np.clip(scores,1e-7,1-1e-7))+c['intercept'])
+
 def probability(kind,model,values):
-    return expit(matrix(kind,values) @ np.asarray(model['weights'],dtype=float)+model['intercept'])
+    return calibrate(expit(matrix(kind,values) @ np.asarray(model['weights'],dtype=float)+model['intercept']),model)
 
 class PortableDetector:
     def __init__(self,bundle):
@@ -39,6 +44,8 @@ class PortableDetector:
             expected=len(feature_names(kind))+(N_HASH if kind=='email' else 0)
             if model['features']!=list(feature_names(kind)) or len(model['weights'])!=expected: raise ValueError('Feature schema mismatch')
             if not np.isfinite(np.asarray(model['weights'],dtype=float)).all() or not math.isfinite(model['intercept']): raise ValueError('Nonfinite model')
+            c=model.get('calibration')
+            if c and (not math.isfinite(c['slope']) or c['slope']<=0 or not math.isfinite(c['intercept'])): raise ValueError('Invalid calibration')
         self.bundle=bundle
     @classmethod
     def download(cls):
@@ -54,7 +61,7 @@ class PortableDetector:
         ref=['https://example.org/','https://example.com/docs','https://example.net/about','http://192.0.2.1/','https://example.org/search?q=help']
         row=matrix('url',[url]).toarray()
         bg=matrix('url',ref).toarray()
-        predict=lambda x:expit(np.asarray(x) @ np.asarray(m['weights'])+m['intercept'])
+        predict=lambda x:calibrate(expit(np.asarray(x) @ np.asarray(m['weights'])+m['intercept']),m)
         explainer=shap.Explainer(predict,bg,algorithm='permutation')
         values=explainer(row,max_evals=2*len(names)+1)
         result=[{'feature':n,'contribution':float(v)} for n,v in zip(names,values.values[0])]
