@@ -16,9 +16,13 @@ jobs:
       - run: python demo_data.py
       - run: python train.py --email data/demo/email.csv --url data/demo/url.csv --demo
       - run: python evaluate.py
+      - run: python research.py
+      - run: python robustness.py
       - uses: actions/upload-artifact@v4
         with:
           name: synthetic-demo-results
           path: |
             models/training_report.json
             results/evaluation.json
+            results/research.json
+            results/robustness.json

@@ -1,0 +1,48 @@
+name: Real dataset research
+on:
+  workflow_dispatch:
+    inputs:
+      llm:
+        description: Run limited CPU LLM comparison (24 samples per split)
+        type: boolean
+        default: true
+  push:
+    branches: [main]
+    paths: ['prepare_data.py','research.py','.github/workflows/research.yml']
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -r requirements-research.txt
+      - run: python prepare_data.py --per-class 2000
+      - run: python train.py --email data/real/email.csv --url data/real/url.csv --algorithms logistic forest xgboost
+      - run: python research.py
+      - run: python robustness.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: real-ml-aggregate-results
+          path: |
+            data/real/manifest.json
+            models/training_report.json
+            results/research.json
+            results/robustness.json
+      - if: github.event_name == 'workflow_dispatch' && inputs.llm
+        run: |
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -r requirements-llm.txt
+          python research.py --llm-model Qwen/Qwen2.5-0.5B-Instruct --llm-limit 24 --out results/hybrid.json
+          python robustness.py --llm-model Qwen/Qwen2.5-0.5B-Instruct --out results/llm-robustness.json
+      - if: github.event_name == 'workflow_dispatch' && inputs.llm
+        uses: actions/upload-artifact@v4
+        with:
+          name: limited-hybrid-pilot-results
+          path: |
+            results/hybrid.json
+            results/llm-robustness.json
