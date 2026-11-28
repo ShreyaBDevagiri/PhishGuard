@@ -1,0 +1,54 @@
+name: Browser and compact LLM validation
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['app.py','src/**','requirements*.txt','browser_tests/**','.github/workflows/browser.yml']
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -r requirements.txt pytest-playwright
+      - run: playwright install --with-deps chromium
+      - run: |
+          streamlit run app.py --server.headless=true > streamlit.log 2>&1 &
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:8501/_stcore/health; then exit 0; fi
+            sleep 1
+          done
+          exit 1
+      - run: pytest -q browser_tests --tracing retain-on-failure
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browser-diagnostics
+          path: |
+            streamlit.log
+            test-results/
+  compact-llm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -r requirements-compact.txt --extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cpu
+      - run: |
+          python - <<'PY'
+          from src.llm import CompactLLMDetector
+          from src.hybrid import scan
+          class TestML:
+              def score(self,kind,value): return .2
+          model=CompactLLMDetector()
+          r=scan('email','Subject: Course meeting\n\nLecture begins at noon.',TestML(),model)
+          assert r['mode']=='hybrid' and 0<=r['llm_score']<=1, 'Compact LLM failed structured inference'
+          print('Compact model produced validated output and hybrid fusion.')
+          PY

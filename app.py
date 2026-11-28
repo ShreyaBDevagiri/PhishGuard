@@ -152,6 +152,9 @@ def performance():
             if 'paired_valid' in e:
                 st.markdown('**Matched valid-response subset (selection bias possible)**')
                 st.dataframe(pd.DataFrame([{'Approach':k,'Test emails':m['n'],'Accuracy':f"{m['accuracy']:.1%}",'F1 score':f"{m['f1']:.1%}"} for k,m in e['paired_valid'].items()]),hide_index=True,use_container_width=True)
+            if 'hybrid_fallback' in e and 'ml' in e:
+                delta=e['hybrid_fallback']['accuracy']-e['ml']['accuracy']
+                st.caption(f'Hybrid fallback accuracy difference vs ML: {delta*100:+.1f} percentage points on this small pilot. Hybrid is not assumed to improve detection.')
             st.caption('Live LLM inference on the hosted application is separate from this completed offline experiment.')
             if pilot.get('source_run'): st.markdown(f"[Benchmark workflow](https://github.com/ShreyaBDevagiri/PhishGuard/actions/runs/{int(pilot['source_run'])})")
         else: st.info('No language-model benchmark has been published yet.')
