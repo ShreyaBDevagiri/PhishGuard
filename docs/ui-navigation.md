@@ -1,2 +1,2 @@
-# Interface design
-Top navigation starts with Email Scanner (home), then URL Scanner, Model Performance, Adversarial Lab, Threat Intelligence, and Overview at the right end. Results use verdict banners, score metrics, plain-language explanations and labeled evidence tables. Detailed data are progressively disclosed; JSON is available only as an optional download. Benchmark figures are distinct from individual scan results. Streamlit native top navigation handles responsive overflow. Actual cloud rendering must be verified.
+# Navigation
+Main tools occupy the left group; User Guide and Overview are aligned to the far right. Native page links preserve navigation and routing. Platform toolbar is minimized through config and hidden with targeted CSS; Cloud may change or inject controls that cannot be removed by app CSS. Mobile wraps naturally. Verify actual desktop/mobile display after deployment.

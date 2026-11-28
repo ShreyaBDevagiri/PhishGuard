@@ -10,8 +10,6 @@ from src.hybrid import scan
 from src.forensics import email_evidence,url_evidence,rdap_evidence,intel_match
 from src import ui
 st.set_page_config(page_title='PhishGuard',page_icon='🛡️',layout='wide',initial_sidebar_state='collapsed')
-st.title('🛡️ PhishGuard')
-st.caption('AI & Security | Email and URL Threat Detection')
 @st.cache_resource
 def local_ml(): return MLDetector()
 @st.cache_data(ttl=120,show_spinner=False)
@@ -38,12 +36,6 @@ def load_ml():
     if active_ml is None: raise RuntimeError('Real-data model bundle not yet available')
     return active_ml
 
-if active_ml is None:
-    st.warning('Validated model bundle is not available yet. Scanning is temporarily disabled; forensic analysis remains available.')
-elif training and training.get('demo'):
-    st.warning('Local synthetic demo models — not validated on real-world threats.')
-else:
-    st.caption('● Public benchmark-trained ML models')
 llm_available=importlib.util.find_spec('torch') is not None and importlib.util.find_spec('transformers') is not None
 def overview():
     st.header('About PhishGuard')
@@ -146,16 +138,77 @@ def scanner(kind):
 def email_scanner(): scanner('email')
 def url_scanner(): scanner('url')
 
-# Native Streamlit header navigation: real links, keyboard-accessible, with
-# responsive overflow handled by Streamlit rather than custom HTML buttons.
-navigation = st.navigation([
+def user_guide():
+    st.header('User Guide')
+    st.write('Learn how to inspect suspicious messages and links, understand the findings, and explore the AI & Security experiments.')
+    with st.container(border=True):
+        st.subheader('1. Scan an email')
+        st.write('Open Email Scanner, paste the message including headers if available, or upload an .eml file. Remove private details first. Choose Analyze. Language-model analysis is optional and is only available on supported hosts.')
+    with st.container(border=True):
+        st.subheader('2. Scan a URL')
+        st.write('Open URL Scanner, paste the address as text, and choose Analyze. Do not open a suspicious link. PhishGuard inspects its structure without visiting the destination.')
+    with st.container(border=True):
+        st.subheader('3. Understand your result')
+        st.success('Legitimate — fewer risk indicators were detected. This is not proof that the message is safe.')
+        st.warning('Suspicious — verify the sender and destination independently before taking action.')
+        st.error('Phishing — high-risk indicators were detected. Avoid interacting with the message and report it to your security team.')
+        st.caption('The risk score is a model estimate, not a calibrated probability. The default triage boundaries are 30% and 70%.')
+    with st.container(border=True):
+        st.subheader('4. Explore the evidence')
+        st.write('Review sender details, reported SPF/DKIM/DMARC checks, URL indicators and optional SHAP explanations. Authentication claims in pasted headers are not independently verified. Download the technical report only if you need it; keep it private.')
+    with st.container(border=True):
+        st.subheader('5. Explore the course experiments')
+        st.write('Model Performance shows held-out benchmark metrics. Adversarial Lab runs controlled defensive test cases. Threat Intelligence compares a URL with an optional trusted domain list and reads registration age from an optional RDAP JSON record; it does not query a live reputation service.')
+    st.subheader('Frequently asked questions')
+    with st.expander('Why is the LLM option unavailable?'):
+        st.write('The current hosting environment may not have the memory or dependencies required for live language-model inference. The trained ML scanner remains usable.')
+    with st.expander('What if the result is incorrect?'):
+        st.write('Phishing detection can produce false positives and false negatives. Verify through an independent trusted channel and never treat a low-risk result as a guarantee.')
+    with st.expander('Can I enter confidential email content?'):
+        st.write('No. This is a publicly hosted course application. Redact personal information, credentials and confidential material before submitting.')
+
+# Use real Streamlit page links in two separately aligned groups.
+pages = [
     st.Page(email_scanner,title='Email Scanner',default=True),
     st.Page(url_scanner,title='URL Scanner',url_path='url'),
     st.Page(performance,title='Model Performance',url_path='performance'),
     st.Page(adversarial,title='Adversarial Lab',url_path='lab'),
     st.Page(intelligence,title='Threat Intelligence',url_path='intelligence'),
+    st.Page(user_guide,title='User Guide',url_path='guide'),
     st.Page(overview,title='Overview',url_path='overview'),
-],position='top')
+]
+navigation = st.navigation(pages,position='hidden')
+st.markdown("""
+<style>
+/* Hide platform chrome; Cloud-injected controls may vary by release. */
+[data-testid="stHeader"], [data-testid="stToolbar"], [data-testid="stDecoration"],
+[data-testid="stDeployButton"], [data-testid="stStatusWidget"], #MainMenu,
+[data-testid="stSidebarCollapsedControl"], [data-testid="stSidebarCollapseButton"],
+[data-testid="stAppViewBlockContainer"] > footer, footer {display:none !important;}
+[data-testid="stMainBlockContainer"] {padding-top:1.4rem;}
+.st-key-phishnav [data-testid="stPageLink"] a {padding:.45rem .65rem;border-radius:0;text-decoration:none;background:transparent;white-space:nowrap;}
+.st-key-phishnav [data-testid="stPageLink"] a[aria-current="page"] {border-bottom:2px solid #38BDF8;color:#38BDF8;}
+.st-key-phishnav [data-testid="stHorizontalBlock"] {flex-wrap:wrap;align-items:center;}
+.st-key-phishnav [data-testid="stColumn"] {min-width:fit-content;}
+</style>
+""",unsafe_allow_html=True)
+st.title('🛡️ PhishGuard')
+st.caption('AI & Security | Email and URL Threat Detection')
+with st.container(key='phishnav'):
+    left,right=st.columns([5,2],vertical_alignment='center')
+    with left:
+        with st.container(horizontal=True,gap='small'):
+            for page in pages[:5]: st.page_link(page,label=page.title)
+    with right:
+        with st.container(horizontal=True,horizontal_alignment='right',gap='small'):
+            for page in pages[5:]: st.page_link(page,label=page.title)
+st.divider()
+if active_ml is None:
+    st.warning('Validated model bundle is not available yet. Scanning is temporarily disabled; forensic analysis remains available.')
+elif training and training.get('demo'):
+    st.warning('Local synthetic demo models — not validated on real-world threats.')
+else:
+    st.caption('● Public benchmark-trained ML models')
 navigation.run()
 st.divider()
 st.caption('PhishGuard · AI & Security | Advisory classifications, not a security guarantee.')

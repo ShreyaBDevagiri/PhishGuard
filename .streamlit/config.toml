@@ -8,3 +8,6 @@ textColor = "#F1F5F9"
 maxUploadSize = 1
 [browser]
 gatherUsageStats = false
+
+[client]
+toolbarMode = "minimal"
