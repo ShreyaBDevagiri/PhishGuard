@@ -1,4 +1,5 @@
 import json
+import subprocess, sys, os
 from pathlib import Path
 import pandas as pd
 import streamlit as st
@@ -15,6 +16,20 @@ def load_ml(): return MLDetector()
 def load_llm(): return LLMDetector()
 def read(path):
     p=Path(path); return json.loads(p.read_text()) if p.exists() else None
+@st.cache_resource
+def prepare_demo():
+    if not all(Path('models',k+'.joblib').exists() for k in ('email','url')):
+        subprocess.run([sys.executable,'demo_data.py'],check=True)
+        subprocess.run([sys.executable,'train.py','--email','data/demo/email.csv','--url','data/demo/url.csv','--demo'],check=True)
+    if not Path('results/research.json').exists():
+        subprocess.run([sys.executable,'research.py'],check=True)
+    return True
+st.info('Hosted demo: use fictional test messages only. Do not submit confidential emails.')
+with st.spinner('Preparing demonstration models and metrics...'):
+    try: prepare_demo()
+    except Exception:
+        st.error('Model initialization failed. Review deployment logs.')
+        st.stop()
 training=read('models/training_report.json')
 st.sidebar.markdown('### Research prototype')
 if not training: st.sidebar.warning('Train models before scanning.')
