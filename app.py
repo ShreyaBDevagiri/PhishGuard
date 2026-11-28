@@ -38,6 +38,7 @@ def load_ml():
 
 llm_available=importlib.util.find_spec('torch') is not None and importlib.util.find_spec('transformers') is not None
 def overview():
+    st.markdown('<div class="pg-kicker">About the project</div>',unsafe_allow_html=True)
     st.header('About PhishGuard')
     st.write('PhishGuard combines machine learning, email and URL forensics, and optional language-model analysis to help identify phishing threats.')
     if portable_report:
@@ -60,12 +61,18 @@ def overview():
         st.write('Live language-model inference: '+('Dependencies installed; runtime must be verified' if llm_available else 'Not available on this host'))
     st.markdown('[Source code and research documentation](https://github.com/ShreyaBDevagiri/PhishGuard)')
 def performance():
+    st.markdown('<div class="pg-kicker">Research &amp; evaluation</div>',unsafe_allow_html=True)
+    st.header('Model Performance')
+    st.caption('Measured accuracy, detection quality and model comparisons on held-out benchmark records.')
     report=portable_report or read('results/hybrid.json') or read('results/research.json')
     if not report: st.info('Validated model performance will appear after the deployment-model workflow publishes its results.')
     else:
-        st.warning('Synthetic evaluation only' if report.get('demo') else 'Public benchmark evaluation — source quality and selection limitations apply.')
+        st.warning('Synthetic evaluation only') if report.get('demo') else st.caption('Public benchmark evaluation · Results may differ on unseen threats.')
         for kind in ['email','url']:
-            st.subheader(kind.upper()+' benchmark')
+            st.subheader(kind.title()+' detection')
+            if 'ml' in report[kind]:
+                m=report[kind]['ml']; cols=st.columns(4)
+                for col,key,title in zip(cols,['accuracy','precision','recall','f1'],['Accuracy','Precision','Recall','F1 score']): col.metric(title,f'{m[key]:.2%}')
             r=report[kind]; rows=[]
             for model in ['ml','llm','hybrid']:
                 if model in r:
@@ -78,7 +85,9 @@ def performance():
             st.caption(f"Test LLM coverage: {r['llm_test_coverage']:.0%}")
             if 'comparison_status' in r: st.warning(r['comparison_status'])
 def adversarial():
-    st.markdown('### Defensive prompt-injection canary tests')
+    st.markdown('<div class="pg-kicker">AI security</div>',unsafe_allow_html=True)
+    st.header('Adversarial Lab')
+    st.write('Test how the detector responds to controlled, untrusted instructions.')
     st.caption('Abstract simulation fixtures only. No live attacks or generation of phishing messages.')
     if not llm_available: st.caption('Live LLM inference is unavailable on this host.')
     from robustness import assess
@@ -90,7 +99,9 @@ def adversarial():
     r=read('results/llm-robustness.json') or read('results/robustness.json')
     if r: ui.robustness_table(r)
 def intelligence():
-    st.markdown('### Offline reputation and registration evidence')
+    st.markdown('<div class="pg-kicker">Domain investigation</div>',unsafe_allow_html=True)
+    st.header('Threat Intelligence')
+    st.caption('Inspect URL structure, compare an offline domain list and review supplied registration records.')
     url=st.text_input('URL to inspect'); entries=st.text_area('Trusted domain indicator list (one domain per line)')
     rdap=st.file_uploader('Optional trusted RDAP JSON response',type=['json'])
     if st.button('Inspect evidence'):
@@ -102,15 +113,40 @@ def intelligence():
                 st.subheader('Registration evidence'); ui.evidence(rdap_evidence(json.load(rdap)))
         except Exception as e: st.error(f'Invalid evidence: {type(e).__name__}')
 def scanner(kind):
-    st.subheader('Email Scanner' if kind=='email' else 'URL Scanner')
-    st.caption('Analyze content and technical indicators without opening submitted links.')
-    if kind=='email':
-        st.caption('Public service: redact confidential or personal information before submitting. Results are advisory.')
-        if not llm_available: st.caption('Live LLM inference is unavailable on this host; ML scanning remains available.')
-    enable=st.checkbox('Enable local LLM semantic analysis',disabled=not llm_available) if kind=='email' else False
-    upload=st.file_uploader('Optional .eml',type=['eml']) if kind=='email' else None
-    value=st.text_area('Paste '+kind,height=220)
-    if st.button('Analyze',type='primary',disabled=active_ml is None):
+    st.markdown('<div class="pg-kicker">Threat analysis</div>',unsafe_allow_html=True)
+    st.header('Email Scanner' if kind=='email' else 'URL Scanner')
+    st.caption('Inspect suspicious messages and links without visiting their destinations.')
+    main,help_col=st.columns([2.2,1],gap='large')
+    with main:
+        with st.container(border=True):
+            st.subheader('Analyze an email' if kind=='email' else 'Analyze a URL')
+            if kind=='email':
+                value=st.text_area('Email content',height=200,placeholder='Paste the subject, sender details and message here…')
+                with st.expander('Upload an email file instead'):
+                    upload=st.file_uploader('Email file (.eml)',type=['eml'])
+                if llm_available:
+                    enable=st.checkbox('Include language-model analysis')
+                else:
+                    enable=False
+            else:
+                value=st.text_input('Website address',placeholder='https://example.org')
+                upload=None; enable=False
+            analyze=st.button('Analyze Email' if kind=='email' else 'Analyze URL',type='primary',disabled=active_ml is None,use_container_width=True)
+    with help_col:
+        with st.container(border=True):
+            st.subheader('Before you scan')
+            if kind=='email':
+                st.write('Include the subject and sender headers for more useful evidence.')
+                st.caption('Redact private or confidential information before submitting.')
+                st.markdown('**Analysis engine**')
+                st.write('ML + optional LLM' if llm_available else 'Machine learning')
+                if not llm_available: st.caption('Live LLM inference is unavailable on this host.')
+            else:
+                st.write('Paste the address as text. Do not open suspicious links.')
+                st.caption('Checks include hostname, obfuscation and URL structure.')
+            st.markdown('**Need help?**')
+            st.caption('See User Guide in the top navigation.')
+    if analyze:
         try:
             if upload:
                 if upload.size>200000: raise ValueError('File too large')
@@ -120,7 +156,9 @@ def scanner(kind):
                 try: llm=load_llm()
                 except Exception: st.warning('LLM unavailable; ML fallback.')
             r=scan(kind,value,ml,llm)
-            ui.verdict(r)
+            st.divider()
+            st.header('Analysis Result')
+            with st.container(border=True): ui.verdict(r)
             st.subheader('Forensic evidence')
             r['forensics']=email_evidence(value) if kind=='email' else url_evidence(value)
             ui.evidence(r['forensics'])
@@ -139,6 +177,7 @@ def email_scanner(): scanner('email')
 def url_scanner(): scanner('url')
 
 def user_guide():
+    st.markdown('<div class="pg-kicker">Help &amp; documentation</div>',unsafe_allow_html=True)
     st.header('User Guide')
     st.write('Learn how to inspect suspicious messages and links, understand the findings, and explore the AI & Security experiments.')
     with st.container(border=True):
@@ -190,10 +229,31 @@ st.markdown("""
 .st-key-phishnav [data-testid="stPageLink"] a[aria-current="page"] {border-bottom:2px solid #38BDF8;color:#38BDF8;}
 .st-key-phishnav [data-testid="stHorizontalBlock"] {flex-wrap:wrap;align-items:center;}
 .st-key-phishnav [data-testid="stColumn"] {min-width:fit-content;}
+
+[data-testid="stMainBlockContainer"], .block-container {max-width:1440px;padding:1.5rem clamp(1rem,4vw,3.5rem) 2rem;}
+.stApp {background:radial-gradient(ellipse at 0% 0%,rgba(36,99,160,.10),transparent 38%),#0e1726;}
+[data-testid="stHeading"] h1 {font-size:clamp(2.25rem,4vw,3.2rem);letter-spacing:-.045em;line-height:1.12;}
+[data-testid="stHeading"] h2 {font-size:clamp(1.8rem,3vw,2.5rem);letter-spacing:-.035em;line-height:1.18;}
+[data-testid="stHeading"] h3 {font-size:1.35rem;letter-spacing:-.02em;}
+[data-testid="stVerticalBlockBorderWrapper"], [data-testid="stLayoutWrapper"] > [data-testid="stVerticalBlock"][data-border="true"] {border-radius:14px;}
+[data-testid="stMetric"] {background:#152235;border:1px solid #293b51;border-radius:12px;padding:1rem 1.1rem;}
+[data-testid="stMetricValue"] {font-weight:700;letter-spacing:-.03em;}
+[data-testid="stTextArea"] textarea,[data-testid="stTextInput"] input {font-size:1rem;}
+[data-testid="stButton"] button,[data-testid="stDownloadButton"] button {border-radius:9px;font-weight:650;min-height:2.7rem;}
+[data-testid="stFileUploaderDropzone"] {border:1px dashed #3d5069;border-radius:10px;}
+[data-testid="stAlert"] {border-radius:10px;}
+.st-key-phishnav {border-bottom:1px solid #304057;padding-bottom:.35rem;}
+.st-key-phishnav [data-testid="stPageLink"] a {font-size:.95rem;padding:.6rem .55rem;}
+.st-key-phishnav [data-testid="stPageLink"] a:hover {color:#7dd3fc;background:#16263a;}
+.st-key-phishnav [data-testid="stPageLink"] a[aria-current="page"],.st-key-phishnav [data-testid="stPageLink"] a:has([data-testid="stMarkdownContainer"] strong) {border-bottom:2px solid #38bdf8;color:#7dd3fc;}
+.pg-brand {font-size:clamp(2rem,4vw,3rem);font-weight:800;letter-spacing:-.045em;line-height:1.1;margin:0;}
+.pg-brand-sub {color:#a9b8cb;font-size:.92rem;margin:.45rem 0 .5rem;}
+.pg-kicker {color:#7dd3fc;font-size:.77rem;font-weight:650;letter-spacing:.11em;text-transform:uppercase;margin:0 0 .35rem;}
+.pg-status {color:#86d9bd;font-size:.82rem;}
+@media(max-width:760px){.st-key-phishnav [data-testid="stColumn"] {min-width:0!important;width:100%!important;flex:1 1 100%!important;} .st-key-phishnav [data-testid="stPageLink"] a {white-space:normal;font-size:.87rem;} [data-testid="stMainBlockContainer"] {padding-top:1rem;}}
 </style>
 """,unsafe_allow_html=True)
-st.title('🛡️ PhishGuard')
-st.caption('AI & Security | Email and URL Threat Detection')
+st.markdown('<div class="pg-brand">🛡️ PhishGuard</div><div class="pg-brand-sub">AI &amp; Security · Email and URL threat detection</div>',unsafe_allow_html=True)
 with st.container(key='phishnav'):
     left,right=st.columns([5,2],vertical_alignment='center')
     with left:
@@ -202,13 +262,12 @@ with st.container(key='phishnav'):
     with right:
         with st.container(horizontal=True,horizontal_alignment='right',gap='small'):
             for page in pages[5:]: st.page_link(page,label=page.title)
-st.divider()
 if active_ml is None:
     st.warning('Validated model bundle is not available yet. Scanning is temporarily disabled; forensic analysis remains available.')
 elif training and training.get('demo'):
     st.warning('Local synthetic demo models — not validated on real-world threats.')
 else:
-    st.caption('● Public benchmark-trained ML models')
+    st.markdown('<div class="pg-status">● &nbsp; Models trained on public phishing benchmarks</div>',unsafe_allow_html=True)
 navigation.run()
 st.divider()
 st.caption('PhishGuard · AI & Security | Advisory classifications, not a security guarantee.')
